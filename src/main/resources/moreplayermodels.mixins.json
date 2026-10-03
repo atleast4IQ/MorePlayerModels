@@ -17,6 +17,7 @@
     "CameraMixin",
     "EntityRenderDispatcherMixin",
     "EntityRenderDispatcherAccess",
+    "EntityRefreshDimensionsMixin",
     "LivingRenderer2Mixin",
     "LivingRendererMixin",
     "ModelPartMixin",

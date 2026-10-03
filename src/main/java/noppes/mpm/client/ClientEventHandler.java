@@ -256,6 +256,18 @@ public class ClientEventHandler {
         camera.update(true);
     }
 
+    /**
+     * Applies the model POV offset to the player's eye height. Vanilla resets the field on every
+     * refreshDimensions (pose changes), so this runs from that hook as well as every client tick.
+     */
+    public static void applyCameraHeight(Player player) {
+        float offset = ModelData.get(player).getOffsetCamera(player);
+        if (((noppes.mpm.mixin.EntityMixin)player).getDimensions().height() - offset < 0.0f) {
+            offset = 0.0f;
+        }
+        ((noppes.mpm.mixin.EntityMixin)player).setEyeHeight(player.getEyeHeight(player.getPose()) - offset);
+    }
+
     @SubscribeEvent
     public void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -279,9 +291,7 @@ public class ClientEventHandler {
             this.prevWorld = mc.level;
         }
         // Camera height is persistent client state, independent of whether a hand/body is rendered.
-        ModelData cameraData = ModelData.get(mc.player);
-        ((noppes.mpm.mixin.EntityMixin)mc.player).setEyeHeight(
-                mc.player.getEyeHeight(mc.player.getPose()) - cameraData.getOffsetCamera(mc.player));
+        applyCameraHeight(mc.player);
         ++SkinUtil.lastSkinTick;
         if (mc.level.getLevelData().getGameTime() % 20L == 0L) {
             playerList = mc.level.players().stream().filter(playerSelector).collect(Collectors.toList());
