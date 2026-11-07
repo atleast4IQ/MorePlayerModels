@@ -59,7 +59,7 @@ public class MorePlayerModels {
     public static boolean EnableBackItem;
     @ConfigProp(info="Enables chat bubbles")
     public static boolean EnableChatBubbles;
-    @ConfigProp(info="Enables MorePlayerModels startup update message")
+    @ConfigProp(info="Enables MorePlayerModels startup update message", serverDefault=false)
     public static boolean EnableUpdateChecker;
     @ConfigProp(info="Set to false if you dont want to see player particles")
     public static boolean EnableParticles;
@@ -71,9 +71,9 @@ public class MorePlayerModels {
     public static boolean DisableFlyingAnimation;
     @ConfigProp(info="Type 0 = Normal, Type 1 = Solid")
     public static int HeadWearType;
-    @ConfigProp(info="Minimum scaling size, default 0.5. This only changes it for you, other wont see smaller than their min size")
+    @ConfigProp(info="Minimum scaling size, default 0.5. This only changes it for you, other wont see smaller than their min size", serverDefault=false)
     public static float ScaleSizeMin;
-    @ConfigProp(info="Maximum scaling size, default 1.5. This only changes it for you, other wont see larger than their max size")
+    @ConfigProp(info="Maximum scaling size, default 1.5. This only changes it for you, other wont see larger than their max size", serverDefault=false)
     public static float ScaleSizeMax;
     @ConfigProp(info="Disables scaling and animations for more compatibilty with other mods")
     public static boolean Compatibility;

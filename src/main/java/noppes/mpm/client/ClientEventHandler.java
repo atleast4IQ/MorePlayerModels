@@ -275,6 +275,7 @@ public class ClientEventHandler {
             if (this.prevWorld != null) {
                 this.prevWorld = null;
                 SkinUtil.lastSkinTick = -20L;
+                MorePlayerModels.instance.configLoader.restoreLocal();
             }
             MorePlayerModels.HasServerSide = false;
             return;

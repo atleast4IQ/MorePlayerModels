@@ -17,7 +17,8 @@ public final class Packets {
     private Packets() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("mpm");
+        // Bumped when a payload's wire format changes, so mismatched jars get a clear disconnect.
+        PayloadRegistrar registrar = event.registrar("mpm2");
         registrar.playToClient(PacketAnimationStart.TYPE, PacketAnimationStart.STREAM_CODEC, PacketAnimationStart::handle)
                 .playToClient(PacketBackItemUpdate.TYPE, PacketBackItemUpdate.STREAM_CODEC, PacketBackItemUpdate::handle)
                 .playToClient(PacketChatEvent.TYPE, PacketChatEvent.STREAM_CODEC, PacketChatEvent::handle)

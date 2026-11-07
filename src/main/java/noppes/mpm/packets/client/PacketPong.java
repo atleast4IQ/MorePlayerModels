@@ -7,12 +7,17 @@
  */
 package noppes.mpm.packets.client;
 
+import java.util.HashMap;
+import java.util.Map;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import noppes.mpm.MorePlayerModels;
+import noppes.mpm.client.ClientProxy;
+import noppes.mpm.client.SkinUtil;
 import noppes.mpm.client.gui.GuiCreationScreenInterface;
 
 public class PacketPong implements CustomPacketPayload {
@@ -21,18 +26,22 @@ public class PacketPong implements CustomPacketPayload {
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return TYPE; }
+    private static final StreamCodec<ByteBuf, Map<String, String>> DEFAULTS_CODEC = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.STRING_UTF8);
     public final int version;
+    public final Map<String, String> defaults;
 
-    public PacketPong(int version) {
+    public PacketPong(int version, Map<String, String> defaults) {
         this.version = version;
+        this.defaults = defaults;
     }
 
     public static void encode(RegistryFriendlyByteBuf buf, PacketPong msg) {
         buf.writeInt(msg.version);
+        DEFAULTS_CODEC.encode(buf, msg.defaults);
     }
 
     public static PacketPong decode(RegistryFriendlyByteBuf buf) {
-        return new PacketPong(buf.readInt());
+        return new PacketPong(buf.readInt(), DEFAULTS_CODEC.decode(buf));
     }
 
     public static void handle(PacketPong msg, IPayloadContext ctx) {
@@ -46,6 +55,11 @@ public class PacketPong implements CustomPacketPayload {
             } else if (msg.version > MorePlayerModels.Version) {
                 MorePlayerModels.HasServerSide = false;
                 GuiCreationScreenInterface.Message = "message.higherversion";
+            }
+            if (MorePlayerModels.instance.configLoader.applyServerDefaults(msg.defaults)) {
+                // Same refresh the config screen does for these settings.
+                ClientProxy.fixModels();
+                SkinUtil.reloadSkins();
             }
         });
     }

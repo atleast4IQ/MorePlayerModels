@@ -14,5 +14,8 @@ public @interface ConfigProp {
     public String name() default "";
 
     public String info() default "";
+
+    /** A server sends its value to players as their default for this setting. */
+    public boolean serverDefault() default true;
 }
 

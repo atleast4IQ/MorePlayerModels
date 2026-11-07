@@ -12,6 +12,7 @@
  */
 package noppes.mpm.packets.server;
 
+import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -56,7 +57,7 @@ public class PacketPing implements CustomPacketPayload {
         ctx.enqueueWork(() -> {
             ServerPlayer player = (ServerPlayer)ctx.player();
             if (msg.version != MorePlayerModels.Version) {
-                Packets.sendHandshake(player, new PacketPong(MorePlayerModels.Version));
+                Packets.sendHandshake(player, new PacketPong(MorePlayerModels.Version, Map.of()));
                 return;
             }
 
@@ -72,7 +73,7 @@ public class PacketPing implements CustomPacketPayload {
             ItemStack back = player.getInventory().getItem(0).copy();
             data.backItem = back;
             Packets.sendNearby((Entity)player, new PacketBackItemUpdate(player.getUUID(), back));
-            Packets.send(player, new PacketPong(MorePlayerModels.Version));
+            Packets.send(player, new PacketPong(MorePlayerModels.Version, MorePlayerModels.instance.configLoader.serverDefaults()));
         });
     }
 }
