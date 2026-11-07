@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import noppes.mpm.client.SkinUtil;
 import noppes.mpm.ModelData;
 import noppes.mpm.client.RenderEvent;
 import noppes.mpm.client.gui.select.GuiTextureSelection;
@@ -88,7 +89,7 @@ implements ITextfieldListener {
             entity = this.player;
         }
         if (!this.hasSubGui()) {
-            this.renderEntityPreview(graphics, entity, this.guiLeft + 270, this.guiTop + 120, 56, x, y, this.playerdata.resourceLocation);
+            this.renderEntityPreview(graphics, entity, this.guiLeft + 270, this.guiTop + 120, 56, x, y, SkinUtil.readyTexture(this.playerdata));
         }
     }
 

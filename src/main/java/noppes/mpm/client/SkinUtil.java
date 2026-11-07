@@ -17,10 +17,12 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import noppes.mpm.LogWriter;
 import noppes.mpm.ModelData;
 import noppes.mpm.shared.client.ImageDownloadAlt;
 import noppes.mpm.shared.client.ResourceDownloader;
@@ -49,7 +51,8 @@ public class SkinUtil {
                 boolean noEntity = data.getEntity(pl) == null;
                 ResourceLocation location = ResourceDownloader.getUrlResourceLocation(data.url, noEntity);
                 File file = ResourceDownloader.getUrlFile(data.url, noEntity);
-                if (file.exists()) {
+                // An in-flight download still needs its file; deleting it registers the default skin instead.
+                if (file.exists() && !ResourceDownloader.contains(location)) {
                     file.delete();
                 }
                 data.textureObject = SkinUtil.loadTexture(data, file, location, DefaultPlayerSkin.getDefaultTexture(), data.url, noEntity);
@@ -60,10 +63,12 @@ public class SkinUtil {
     private static AbstractTexture loadTexture(ModelData data, File file, ResourceLocation resource, ResourceLocation def, String par1Str, boolean fix64) {
         TextureManager texturemanager = Minecraft.getInstance().getTextureManager();
         AbstractTexture object = texturemanager.getTexture(resource, null);
-        if (object == null) {
+        // A texture whose upload failed is downloaded again; re-entering the URL used to reuse it forever.
+        if (!(object instanceof ImageDownloadAlt download && download.uploaded)) {
             data.resourceLoading = resource;
             ResourceDownloader.load(new ImageDownloadAlt(file, par1Str, resource, def, fix64, () -> {
-                if (data.resourceLoading == resource) {
+                // A reload during the download asks again with an equal location; that request is skipped, so this one must count.
+                if (resource.equals(data.resourceLoading)) {
                     data.resourceLoaded = true;
                     data.resourceLocation = resource;
                 }
@@ -87,10 +92,25 @@ public class SkinUtil {
     public static ResourceLocation getTexture(AbstractClientPlayer player) {
         ModelData data = ModelData.get((Player)player);
         SkinUtil.load(data, (Player)player);
-        if (data.resourceLoaded && data.resourceLocation != null) {
-            return data.resourceLocation;
+        ResourceLocation texture = SkinUtil.readyTexture(data);
+        return texture != null ? texture : player.getSkin().texture();
+    }
+
+    /** MPM's skin once its texture is registered and uploaded, otherwise null so callers use vanilla's skin. */
+    public static ResourceLocation readyTexture(ModelData data) {
+        if (!data.resourceLoaded || data.resourceLocation == null) {
+            return null;
         }
-        return player.getSkin().texture();
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(data.resourceLocation, null);
+        if (texture == null || texture == MissingTextureAtlasSprite.getTexture()) {
+            // Drawing an unregistered location maps it to the shared missing texture; download it again instead.
+            if (data.url.startsWith("http")) {
+                data.resourceInit = false;
+                data.resourceLoaded = false;
+            }
+            return null;
+        }
+        return texture instanceof ImageDownloadAlt download && !download.uploaded ? null : data.resourceLocation;
     }
 
     public static void reloadSkins() {
@@ -101,12 +121,19 @@ public class SkinUtil {
         for (net.minecraft.world.entity.player.Player rawPlayer : mc.level.players()) {
             if (!(rawPlayer instanceof AbstractClientPlayer player)) continue;
             ModelData data = ModelData.get((Player)player);
+            if (!data.url.isEmpty()) {
+                LogWriter.info("Reload skin of " + player.getName().getString() + ": " + data.url + " loaded=" + data.resourceLoaded + " at " + data.resourceLocation + ": "
+                        + (data.resourceLocation == null ? "-" : ImageDownloadAlt.describe(mc.getTextureManager().getTexture(data.resourceLocation, null))));
+            }
             data.resourceLoaded = false;
             data.resourceInit = false;
             data.webapiInit = false;
             data.webapiActive = false;
             if (data.resourceLocation == null) continue;
-            mc.getTextureManager().release(data.resourceLocation);
+            // Only free MPM's own downloads: releasing the shared missing texture turns every missing texture black until restart.
+            if (mc.getTextureManager().getTexture(data.resourceLocation, null) instanceof ImageDownloadAlt) {
+                mc.getTextureManager().release(data.resourceLocation);
+            }
             data.resourceLocation = null;
         }
     }

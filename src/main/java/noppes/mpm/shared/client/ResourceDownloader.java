@@ -35,8 +35,13 @@ public class ResourceDownloader {
                 return;
             }
             Minecraft.getInstance().submit(() -> {
-                Minecraft.getInstance().getTextureManager().register(resource.location, (AbstractTexture)resource);
-                active.remove(resource.location);
+                try {
+                    Minecraft.getInstance().getTextureManager().register(resource.location, (AbstractTexture)resource);
+                }
+                finally {
+                    // A failed register must not block this skin until restart.
+                    active.remove(resource.location);
+                }
             });
             try {
                 Thread.sleep(400L);

@@ -17,9 +17,9 @@
  */
 package noppes.mpm.shared.client;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -33,11 +33,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import noppes.mpm.LogWriter;
 import noppes.mpm.MorePlayerModels;
 import noppes.mpm.util.NoppesStringUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.lwjgl.opengl.GL11;
 
 @OnlyIn(value=Dist.CLIENT)
 public class ImageDownloadAlt
@@ -60,20 +62,55 @@ extends SimpleTexture {
     }
 
     public void setImage(NativeImage image) {
+        // Minecraft's executor runs on the render thread. A failed upload stays not-uploaded so the skin is downloaded again instead of drawn black.
         Minecraft.getInstance().execute(() -> {
-            this.uploaded = true;
-            if (!RenderSystem.isOnRenderThread()) {
-                RenderSystem.recordRenderCall(() -> this.upload(image));
-            } else {
-                this.upload(image);
-            }
+            this.uploaded = this.upload(image);
             this.r.run();
         });
     }
 
-    private void upload(NativeImage imageIn) {
-        TextureUtil.prepareImage((int)this.getId(), (int)imageIn.getWidth(), (int)imageIn.getHeight());
+    private boolean upload(NativeImage imageIn) {
+        int id = this.getId();
+        int width = imageIn.getWidth();
+        int height = imageIn.getHeight();
+        int black = 0;
+        for (int x = 0; x < width; ++x) {
+            for (int y = 0; y < height; ++y) {
+                int pixel = imageIn.getPixelRGBA(x, y);
+                if (pixel >>> 24 >= 26 && (pixel & 0xFF) < 16 && (pixel >> 8 & 0xFF) < 16 && (pixel >> 16 & 0xFF) < 16) ++black;
+            }
+        }
+        if (black * 2 > width * height) {
+            LogWriter.warn("Skin " + this.imageUrl + " is mostly black before upload: " + black + " of " + width * height + " pixels");
+        }
+        // Another mod can leave Minecraft's binding cache stale; then the bind is skipped and the upload lands in some other texture.
+        GlStateManager._bindTexture(id);
+        int bound = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        if (bound != id) {
+            LogWriter.warn("Stale texture binding cache while uploading " + this.imageUrl + ": wanted " + id + ", GL had " + bound);
+            GlStateManager._bindTexture(0);
+        }
+        TextureUtil.prepareImage(id, width, height);
         imageIn.upload(0, 0, 0, true);
+        int gpuWidth = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+        int gpuHeight = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+        if (gpuWidth == width && gpuHeight == height) {
+            return true;
+        }
+        LogWriter.warn("Skin " + this.imageUrl + " did not reach the GPU: texture " + id + " is " + gpuWidth + "x" + gpuHeight + ", expected " + width + "x" + height);
+        return false;
+    }
+
+    /** One-line GPU state of a registered texture, for the skin reload log. */
+    public static String describe(net.minecraft.client.renderer.texture.AbstractTexture texture) {
+        if (texture == null) {
+            return "not registered";
+        }
+        int id = texture.getId();
+        GlStateManager._bindTexture(id);
+        return texture.getClass().getSimpleName() + (texture instanceof ImageDownloadAlt download ? " uploaded=" + download.uploaded : "")
+                + " id=" + id + " isTexture=" + GL11.glIsTexture(id)
+                + " gpu=" + GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) + "x" + GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
     }
 
     public void load(ResourceManager resourceManager) throws IOException {
@@ -85,7 +122,7 @@ extends SimpleTexture {
                 this.setImage(this.parseUserSkin(image));
                 return;
             }
-            catch (IOException ioexception) {
+            catch (IOException | IllegalArgumentException ioexception) {
                 super.load(resourceManager);
                 logger.error("Couldn't load skin " + this.cacheFile, (Throwable)ioexception);
             }

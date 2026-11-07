@@ -43,14 +43,15 @@ public class AbstractClientPlayerEntityMixin {
         Player player = (Player)(Object)this;
         ModelData data = ModelData.get(player);
         SkinUtil.load(data, player);
-        if (!data.resourceLoaded || data.resourceLocation == null) {
+        ResourceLocation texture = SkinUtil.readyTexture(data);
+        if (texture == null) {
             return;
         }
 
         PlayerSkin skin = cir.getReturnValue();
-        if (data.resourceLocation.equals(skin.texture())) {
+        if (texture.equals(skin.texture())) {
             return;
         }
-        cir.setReturnValue(new PlayerSkin(data.resourceLocation, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure()));
+        cir.setReturnValue(new PlayerSkin(texture, skin.textureUrl(), skin.capeTexture(), skin.elytraTexture(), skin.model(), skin.secure()));
     }
 }

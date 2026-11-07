@@ -24,6 +24,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import noppes.mpm.client.SkinUtil;
 import noppes.mpm.ModelData;
 import noppes.mpm.client.Preset;
 import noppes.mpm.client.PresetController;
@@ -103,7 +104,7 @@ implements ICustomScrollListener {
         this.renderBackground(graphics, 0, 0, 0);
         graphics.blit(resource, this.guiLeft, this.guiTop + 8, 0, 0, this.xSize, 192);
         super.render(graphics, x, y, f);
-        this.renderEntityPreview(graphics, this.player, this.guiLeft + 144, this.guiTop + 140, 40, x, y, this.playerdata.resourceLocation);
+        this.renderEntityPreview(graphics, this.player, this.guiLeft + 144, this.guiTop + 140, 40, x, y, SkinUtil.readyTexture(this.playerdata));
     }
 
     @Override
